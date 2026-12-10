@@ -43,3 +43,6 @@ Desktop.ini
 # Logs
 *.log
 logs/
+
+# Links between participants (private, derived from the dataset)
+/configs/same_person_links.json

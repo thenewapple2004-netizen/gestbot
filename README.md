@@ -13,7 +13,7 @@ Webcam -> OpenCV -> MediaPipe hand detection -> 21 hand landmarks
        -> feature normalization -> classifier -> gesture command -> virtual robot
 ```
 
-None of the pipeline is implemented yet.
+The pipeline itself is not implemented yet. The dataset has been prepared (see below).
 
 ## Technology stack
 
@@ -101,20 +101,30 @@ To reproduce that environment on another Windows x64 machine, install from `requ
 - `requirements.lock.txt` records everything actually installed.
 - `opencv-contrib-python` is the only OpenCV package. Installing a second OpenCV distribution breaks `cv2`.
 
+## Dataset
+
+HaGRID Sample 30K (384p), a subset of HaGRID v1. Full details, licence and citations: [docs/dataset.md](docs/dataset.md).
+
+- 31,832 usable images, 38,883 annotated hands, 18 gestures plus `no_gesture`, 7,969 split groups.
+- The licence is a custom attribution/share-alike licence, **not** a Creative Commons licence. Images and annotations are not part of this repository.
+- Supervisor approval of HaGRID in place of an IEEE DataPort dataset is pending.
+
+With the ZIP in `data/raw/`, run `python scripts/extract_dataset.py`, then `analyze_dataset.py`, `assess_quality.py` and `visualize_dataset.py` from `scripts/`. `assess_quality.py` also needs the private file `configs/same_person_links.json`, which is not in Git.
+
 ## Current scope
 
-Category 1, Phase 1: project foundation only. See [docs/progress.md](docs/progress.md).
+Category 1, Phases 1 and 2: project foundation and dataset preparation. See [docs/progress.md](docs/progress.md) and the [Phase 3 handover](docs/phase3_handover.md).
 
 ## Known limitations
 
-- No webcam capture, hand detection, dataset processing, model training or robot control yet.
+- No webcam capture, hand detection, feature extraction, model training or robot control yet. No accuracy has been measured.
 - Tested target is Windows x64 only.
-- Environment verification does not run hand detection, because that needs a model file and none is downloaded in this phase.
-- Gesture classes and the dataset are not yet documented.
+- Environment verification does not run hand detection, because that needs a model file that has not been downloaded.
+- Many dataset hands are very small, and participant independence cannot be guaranteed.
 
 ## Category 1 roadmap
 
-1. Project foundation
-2. Dataset acquisition and analysis
+1. Project foundation (done)
+2. Dataset acquisition and analysis (done, supervisor approval pending)
 3. Computer vision and feature engineering
 4. Baseline AI development and documentation
