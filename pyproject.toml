@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gesturecontrol"
+version = "0.1.0"
+description = "Hand gesture recognition for virtual robot control (academic project)."
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+# Dependencies are listed only in requirements.txt to keep one source of truth.
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"

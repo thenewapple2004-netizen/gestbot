@@ -1,0 +1,45 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches and packaging output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# IDE and OS temporary files
+.vscode/
+.idea/
+*.swp
+*~
+Thumbs.db
+Desktop.ini
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Datasets: ignore contents, keep the directory placeholders
+/data/raw/*
+!/data/raw/.gitkeep
+/data/processed/*
+!/data/processed/.gitkeep
+
+# Trained models and experiment outputs
+/artifacts/models/*
+!/artifacts/models/.gitkeep
+/artifacts/results/*
+!/artifacts/results/.gitkeep
+*.joblib
+*.pkl
+*.task
+
+# Logs
+*.log
+logs/

@@ -1,0 +1,26 @@
+# Direct dependencies of GestureControl AI (Windows x64, Python 3.11).
+#
+# These are CANDIDATE pins. Their PyPI metadata was checked on 2026-12-09, but
+# they are not verified until installation and smoke tests succeed.
+# Transitive dependencies are resolved by pip and recorded afterwards in
+# requirements.lock.txt (see README.md).
+
+# Hand Landmarker (Tasks API). 0.10.x is used instead of the younger 1.x line.
+mediapipe==0.10.35
+
+# The only OpenCV distribution allowed. MediaPipe already depends on it, and it
+# includes the GUI functions. Never add opencv-python or any *-headless package:
+# they all install the same "cv2" module and overwrite each other.
+opencv-contrib-python==4.14.0.94
+
+# 2.4.x is the newest NumPy line with Python 3.11 Windows wheels.
+numpy==2.4.6
+
+pandas==3.0.6
+
+# 1.10.0 listed no Python 3.11 Windows wheel on 2026-12-09.
+scikit-learn==1.9.1
+
+matplotlib==3.10.9
+joblib==1.5.3
+pytest==9.1.1
