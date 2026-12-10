@@ -92,3 +92,17 @@ def match(detections, boxes, min_iou: float, min_containment: float, margin: flo
             best, best_key = pairs, key
     unmatched = set(range(len(detections))) - set(best.values()) - ambiguous
     return best, ambiguous, unmatched, scores
+
+
+def hand_outcome(box: int, pairs: dict, ambiguous: set, detections: int, scores: dict) -> str:
+    """What happened to one annotated box, from the result of match()."""
+    if box in pairs:
+        return "matched"
+    near = [d for d in range(detections) if scores[box, d][0] > 0]
+    if any(d in ambiguous for d in near):
+        return "ambiguous"
+    if not detections:
+        return "no_detection"
+    if not near and any(other != box for other in pairs):
+        return "other_hand_only"
+    return "poor_overlap"

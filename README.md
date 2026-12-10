@@ -13,7 +13,7 @@ Webcam -> OpenCV -> MediaPipe hand detection -> 21 hand landmarks
        -> feature normalization -> classifier -> gesture command -> virtual robot
 ```
 
-The dataset has been prepared, and hand landmark detection on still images and live webcam video works. Landmarks are normalized into 63 features. No classifier or robot control exists yet.
+The dataset has been prepared, and hand landmark detection on still images and live webcam video works. A Random Forest classifies 18 gestures and `no_gesture`, offline and from the webcam. Robot control does not exist yet.
 
 ## Technology stack
 
@@ -158,6 +158,16 @@ Known limitations: not every camera frame is processed; MediaPipe warns about no
 
 **Privacy note:** the app saves no images, but MediaPipe itself sends usage metrics to Google. The live preview runs MediaPipe in a Windows sandbox with no network access; some offline scripts do not yet (see `docs/privacy.md`).
 
+## Live gesture recognition
+
+```powershell
+python scripts/live_recognition.py            # free preview; Q or Esc to quit
+python scripts/live_recognition.py --test     # guided trials that you confirm
+python scripts/live_recognition.py --test --hands right --only like fist palm
+```
+
+Uses the provisional model `random_forest_exp_e8_v1` (configured in `configs/live_recognition.json`; the model file is private and not in Git). A top score below 0.80 is shown as `Uncertain`. Scores are not calibrated. In the guided test, SPACE starts a trial after a 3 s countdown, S skips it, then Y keeps the result, N excludes it, R repeats it. Only numbers and labels are saved, in `artifacts/results/live/`. Run it plugged in with other applications closed. Details and measured speed: [docs/model.md](docs/model.md).
+
 ## Tests
 
 ```powershell
@@ -193,11 +203,13 @@ With the ZIP in `data/raw/`, run `python scripts/extract_dataset.py`, then `anal
 
 ## Current scope
 
-Category 1, Phases 1 to 3. See [docs/progress.md](docs/progress.md), [docs/privacy.md](docs/privacy.md) and the [Phase 4 handover](docs/phase4_handover.md). Supervisor approval of the dataset and the licence status of trained models and derived data are unresolved.
+Category 1: Phases 1 to 3, and Phase 4 up to live classification. See [docs/progress.md](docs/progress.md), [docs/privacy.md](docs/privacy.md) and the [Phase 4 handover](docs/phase4_handover.md). Supervisor approval of the dataset and the licence status of trained models and derived data are unresolved.
 
 ## Known limitations
 
-- No dataset-wide extraction, model training or robot control yet. No accuracy has been measured.
+- Validation accuracy of the provisional model is 97.47% on dataset images. The test set is unused and **live accuracy has not been measured**.
+- Live speed with hands has been below the 20 FPS target (about 14 FPS in the replay benchmark); MediaPipe is the main cost.
+- No robot control or web interface yet.
 - Tested target is Windows x64 only.
 - Environment verification does not run hand detection; use `scripts/verify_hand_landmarker.py` for that.
 - MediaPipe runs only inside the Windows sandbox; the first run copies Python and packages into it.
@@ -208,4 +220,4 @@ Category 1, Phases 1 to 3. See [docs/progress.md](docs/progress.md), [docs/priva
 1. Project foundation (done)
 2. Dataset acquisition and analysis (done, supervisor approval pending)
 3. Computer vision and feature engineering (approved; some physical checks open, see docs/progress.md)
-4. Baseline AI development and documentation
+4. Baseline AI development and documentation (in progress)

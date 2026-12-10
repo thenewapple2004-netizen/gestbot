@@ -56,19 +56,8 @@ def benchmark_image(detector, image, hands: pd.DataFrame, settings: dict,
             "ambiguous": len(ambiguous), "error": error,
         })
         for b in targets:
-            near = [d for d in range(len(points)) if scores[b, d][0] > 0]
-            if error:
-                outcome = "error"
-            elif b in pairs:
-                outcome = "matched"
-            elif any(d in ambiguous for d in near):
-                outcome = "ambiguous"
-            elif not points:
-                outcome = "no_detection"
-            elif any(other != b and d in pairs.values() for other, d in pairs.items()) and not near:
-                outcome = "other_hand_only"
-            else:
-                outcome = "poor_overlap"
+            outcome = "error" if error else geometry.hand_outcome(
+                b, pairs, ambiguous, len(points), scores)
             best = max((scores[b, d] for d in range(len(points))), default=(0.0, 0.0))
             used = scores[b, pairs[b]] if b in pairs else best
             hand_rows.append({"instance_id": ids[b], "method": method, "outcome": outcome,

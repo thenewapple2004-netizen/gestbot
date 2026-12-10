@@ -195,3 +195,102 @@ The owner reviewed and approved the Phase 3 implementation.
 **Program statistics (not visual checks):** the sandboxed preview with numbering was closed with the window button; network blocked, no worker process left.
 
 **Physical checks not established:** that each label matches the correct physical hand, mirrored behaviour, zero-hand and one-hand screen states, responsiveness, Q and Esc in the sandboxed version, and the camera light turning off.
+
+## Phase 4, Task 1: landmark extraction (2026-12-10)
+
+`scripts/extract_landmarks.py`, branch `phase4-ml`. Full original images, IMAGE mode in the no-network sandbox, one-to-one matching, `wrist-palm-v1`. Private outputs in `data/processed/landmarks/`; `checkpoint.sqlite` is both checkpoint and ledger.
+
+- **Pilot:** 300 benchmarked images; 385 of 385 outcomes equal to the benchmark and 40 feature vectors identical to the Task 5 pilot. Worker killed once (replaced), whole run killed once (resumed without duplicates).
+- **Full run:** 31,832 images (31,532 after the pilot) in 57.1 minutes, 9.2 images/s, 0 restarts, 0 image errors.
+- **Hands:** 38,883 recorded = 32,936 features + 5,947 not detected (3,786 no detection, 1,797 only another hand found, 364 poor overlap). 0 ambiguous, 0 invalid, 0 errors.
+- **Rate (detection, not gesture accuracy):** 84.7% overall, 88.4% for gesture hands, 68.0% for `no_gesture`. By shorter box side: under 20 px 22.5%, 20 to 32 65.3%, 32 to 48 88.2%, 48 and over 95.7%.
+- **Features:** 32,936 x 63 float32. Split groups with at least one feature: 7,705 of 7,969. The 378 benchmark groups stay excluded from any test partition (3,358 of their hands have features).
+- The owner approved these results and asked for Task 2.
+
+## Phase 4, Task 2: feature dataset analysis (2026-12-10)
+
+`scripts/analyze_features.py` (read-only, no inference). Outputs, all private, in `artifacts/results/feature_analysis/`. The six extraction files hash the same before and after.
+
+- **Integrity:** 32,936 x 63 float32; no NaN or infinity; no duplicate sample IDs or identical vectors; labels equal the manifest; features rebuilt exactly from the stored landmarks; ledger equals checkpoint; fingerprints equal the current code, model and settings.
+- **Geometry:** wrist is exactly zero, palm size 1.0, largest absolute value 4.714.
+- **Statistics (3,358 development hands, 372 benchmark groups only):** constant `x0 y0 z0`; no other feature with std under 0.01; 82 of 1,770 pairs with |r| >= 0.95 (highest `y3`/`y4`, 0.9966). Nothing removed.
+- **Classes:** gesture largest/smallest 1.07 before, 1.17 after; `no_gesture` 3.99 then 3.07 times the mean gesture class. No balancing.
+- **Retention:** 7,708 of 7,972 participants and 7,705 of 7,969 split groups keep at least one hand.
+- **Handedness (predicted, not verified):** Right 17,430, Left 15,506; 4.1% of scores below 0.8.
+- **Caveats:** the development groups were sampled with rare and small hands over-represented, so their statistics are not a random sample of the dataset. Detection survivors lean towards larger hands. The extraction saved no per-run network log; isolation rests on the fail-closed design, the pilot's netstat check and a later `verify_isolation.py` run.
+- **Tests:** plain 212 passed, 4 skipped; sandbox 214 passed, 2 skipped; `pip check` clean.
+
+## Phase 4, Task 3: group split (2026-12-10)
+
+The owner approved Task 2. `scripts/make_splits.py` (config `configs/split.json`, seed 42); module `dataset/splits.py`. Private outputs: `data/processed/splits/` and `artifacts/results/splits/`.
+
+- **Algorithm:** `greedy-group-stratification-v1`. The 378 benchmark groups go to training first; the others, largest first with hash-of-seed tie order, go to the partition they bring closest to its targets (annotated and usable hands per label, hand-size bands).
+
+| | train | validation | test |
+|---|---|---|---|
+| Usable hands | 23,059 (70.0%) | 4,937 (15.0%) | 4,940 (15.0%) |
+| Annotated hands | 27,214 | 5,834 | 5,835 |
+| Failed extractions | 4,155 | 897 | 895 |
+| Images | 22,277 | 4,776 | 4,779 |
+| Participants | 5,683 | 1,141 | 1,148 |
+| Split groups | 5,682 | 1,140 | 1,147 |
+
+- **Checks:** no group, participant, image or sample in two partitions; no identical file across partitions; the one look-alike pair spanning two split groups is inside a single partition; all 19 labels in every part.
+- **Frozen:** a second run (different hash seed) confirmed identical files; different inputs or settings are refused.
+- **Test protection:** `splits.load_partition` gives only train and validation; `load_final_test` needs `confirm_final_evaluation=True`. This is a software guard, not access control.
+- **Caveats:** unknown participant overlaps may remain, so evaluation is not guaranteed person-independent. Under 20 px, detection success differs by partition (train 20.5%, validation 24.3%, test 30.4%); training holds the benchmark groups.
+- **Tests:** plain 220 passed, 4 skipped; sandbox 222 passed, 2 skipped; `pip check` clean. No inference and no training.
+
+## Phase 4, Task 4: Random Forest baseline (2026-12-10)
+
+The owner approved Task 3 and training on all 19 classes. Details and reproduction: [model.md](model.md).
+
+- **Pilot:** 1,498 training hands, 10 trees, all 19 classes; fit, probabilities and reload checks passed.
+- **Full:** 23,059 hands, 100 trees, 11.1 s, peak 249 MB, 253,214 nodes, depth 24 to 37, 54.8 MB file. Retraining reproduced identical probabilities. Training-set accuracy 1.000 is resubstitution only.
+- **Sandbox finding:** `n_jobs` above 1 fails there (Joblib needs a named pipe); one test is skipped for this.
+- **Tests:** plain 236 passed, 4 skipped; sandbox 237 passed, 3 skipped; `pip check` clean.
+- **Validation and test accuracy have not been measured.**
+
+## Phase 4, Task 5: baseline validation (2026-12-10)
+
+The owner approved Task 4. `scripts/evaluate_baseline.py`; full results and hypotheses in [model.md](model.md). No training, tuning, inference by MediaPipe or test access.
+
+- **Validation:** accuracy 0.9615, macro F1 0.9587 on 4,937 hands; detection-aware 0.814 of 5,834 annotated hands.
+- **Loader tightened:** `splits` now streams only the requested rows from `features.npz`; training rows verified unchanged by retraining.
+- **Tests:** plain 244 passed, 4 skipped; sandbox 245 passed, 3 skipped; `pip check` clean.
+
+## Phase 4, Task 6: candidate experiments (2026-12-10)
+
+The owner approved Task 5. Eight candidates; details in [model.md](model.md). E4 (geometry) and E5 (mirroring) were supported and combined in E8: accuracy 0.9747, macro F1 0.9725, 24.7 MB. **E8 is recommended and awaits approval.** The test set is unused and the baseline is unchanged. The baseline subgroup report with gesture-only counts is `baseline_subgroup_metrics_v2.csv`.
+
+## Phase 4, Task 7: live gesture classification (2026-12-10)
+
+The owner approved Task 6 and selected E8 (`random_forest_exp_e8_v1`, threshold 0.80) as the provisional production candidate. E4 and the baseline are kept as fallbacks; nothing switches automatically. No training, no test-set access, no robot control.
+
+- **Added:** `models/recognizer.py`, `vision/{live_recognition,guided,netcheck}.py`, `scripts/{live_recognition,verify_live_recognition}.py`, `configs/live_recognition.json`.
+- **Model pinned:** SHA-256, transform fingerprint, class order and tree count are checked before the camera opens.
+- **Offline against live interface:** 4,937 validation and 2,315 training hands (every 10th training image), largest probability difference 0.0, no label or rejection mismatch. This uses stored landmarks, so it does not cover webcam or VIDEO-mode differences.
+- **Webcam smoke run:** 25 s, 220 timed frames, only 16 with one hand and 6 with two. 10.7 processed FPS; total per frame median 64 ms, p95 178 ms. Network blocked, no worker connection in 3 checks, camera released, worker exit 0.
+- **Replay of validation photographs (not a webcam):** 460 frames, 12.0 FPS without camera, total median 87 ms, p95 127 ms.
+- **Targets not met:** 20 FPS and under 100 ms at p95. Details in [model.md](model.md).
+- **Tests:** plain 272 passed, 4 skipped; sandbox 273 passed, 3 skipped; `pip check` clean.
+- **Longer webcam run:** 292 s, 15.6 FPS, total median 49 ms, p95 113 ms; 2 handedness flips in 2,091 frame pairs; closed by key press; camera released.
+- **Pending: the owner's guided physical test** (0 trials recorded so far). No live accuracy has been measured.
+
+### Performance investigation (2026-12-10)
+
+The owner reviewed and approved the live implementation; Task 7 stays open for the physical test and speed.
+
+- **No guided trial results exist:** no trial file was saved and the one guided session recorded 0 trials. No live accuracy has been measured.
+- **Fix:** the 100 trees are called directly instead of through scikit-learn's job machinery. Probabilities identical on 4,937 validation and 23,059 training hands. Forest median in the pipeline 18.2 to 1.7 ms.
+- **Replay, six rounds, one hand:** 10.2 to 14.0 FPS, p95 175 to 117 ms (no classifier: 15.0 FPS).
+- **Webcam after the change:** 20 s with no hand, 28.2 FPS; not yet run with hands.
+- **Added:** `scripts/benchmark_live.py`, camera-read and window timers, processor and memory readings.
+- **Tests:** plain 279 passed, 4 skipped; sandbox 280 passed, 3 skipped; `pip check` clean. Details in [model.md](model.md).
+
+### Final physical verification attempt (2026-12-10)
+
+- **No guided trial files exist**, so there is no live accuracy and no webcam speed with hands since the forest change. Task 7 stays open.
+- Saving was checked with simulated key presses (output outside the project, then deleted): the real script saves confirmed trials.
+- CPU confirmed from Windows and the registry: 11th Gen Intel Core i5-1135G7.
+- Background capture measured as a prototype only: about 13 to 20% more FPS; not implemented. Details in [model.md](model.md).

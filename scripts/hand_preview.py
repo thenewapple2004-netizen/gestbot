@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
-import subprocess
 import sys
 import threading
 import time
@@ -20,20 +19,11 @@ from gesturecontrol.vision.config import REPOSITORY
 from gesturecontrol.vision.hand_landmarker import HandLandmarkerError
 from gesturecontrol.vision.isolated_client import IsolatedVideoLandmarker
 from gesturecontrol.vision.isolation import IsolationError
+from gesturecontrol.vision.netcheck import watch_sockets
 from gesturecontrol.vision.pipeline import HandPipeline, load_preview_settings, summarize
 from gesturecontrol.vision.preview import PreviewError, run_preview
 
 OUTPUT = REPOSITORY / "artifacts" / "results" / "hand_preview_stats.json"
-
-
-def watch_sockets(pid: int, stop: threading.Event, seen: list) -> None:
-    """Every 10 s, ask Windows which network connections the worker owns."""
-    while True:
-        table = subprocess.run(["netstat", "-ano"], capture_output=True, text=True).stdout
-        seen.append([line.split() for line in table.splitlines()
-                     if line.split()[-1:] == [str(pid)]])
-        if stop.wait(10):
-            return
 
 
 def main() -> int:

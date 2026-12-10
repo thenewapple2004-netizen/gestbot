@@ -64,6 +64,35 @@ IMAGE treats pictures independently; VIDEO tracks across ordered frames with inc
 - Expected usable hands about 33,600, an estimate from a 1,069-hand sample.
 - MediaPipe warns about non-square images; square padding did not change benchmark success meaningfully.
 
+## Measured after extraction (Tasks 1 and 2)
+
+32,936 usable hands of 38,883 (84.7%); `no_gesture` 4,798. Details in [progress.md](progress.md). Feature exploration used development groups only; keep it that way until the test part is untouched and final. Step 1 below is done.
+
+## Frozen split (Task 3)
+
+Seed 42, `configs/split.json`, files in `data/processed/splits/`. Train 23,059, validation 4,937, test 4,940 usable hands. Train with `splits.load_partition("train" | "validation", SPLITS, FEATURES, nz.feature_metadata(spec, options))`. Use validation for all choices. Call `load_final_test` once, after model and thresholds are fixed. Do not delete `split.json` to make a new split. Report detection success from the partition files (failed hands are listed there) next to classification scores. Steps 1 and 3 below are done.
+
+## Baseline model (Task 4)
+
+`random_forest_baseline_v1` is trained on the training partition; see [model.md](model.md). Next: validation evaluation, only with the owner's approval. Steps 1 to 4 below are done except the validation metrics in step 4.
+
+## Baseline evaluation (Task 5)
+
+Validation accuracy 0.9615, macro F1 0.9587; see [model.md](model.md). Next step needs the owner's approval. For live use load with `n_jobs=1`. The test set is still unused.
+
+## Candidates (Task 6)
+
+E8 (geometry plus left-hand mirroring) is recommended, pending approval; see [model.md](model.md). Load with `experiments.load_candidate`, pass predicted handedness, `n_jobs=1`. Provisional threshold 0.80. Choose the model before any use of the test set.
+
+## Live recognition (Task 7)
+
+E8 is the approved provisional candidate with threshold 0.80; E4 and the baseline are fallbacks, switched only by the owner's decision.
+
+    python scripts/live_recognition.py          # free preview
+    python scripts/live_recognition.py --test   # guided test, about 50 trials
+
+Offline and live interfaces give identical probabilities (4,937 validation, 23,059 training hands). Webcam runs: 15.6 FPS, total median 49 ms, p95 113 ms over 292 s (a 25 s run gave 10.7 FPS); targets of 20 FPS and 100 ms are not met. The forest call was then made about 10 times faster with identical probabilities (replay, one hand: 10.2 to 14.0 FPS); MediaPipe is now the main cost, and no webcam run with hands has been made since (`scripts/benchmark_live.py`). **Open:** the guided physical test, so there is no live accuracy yet; handedness stability; the speed gap. Limits: uncalibrated scores, no smoothing, frames of one trial are correlated, one tester and one camera. See [model.md](model.md).
+
 ## Plan for Phase 4
 
 1. **Resumable extraction:** one image at a time, results appended in chunks, finished image IDs skipped on restart, progress and time estimate printed, features and failures cached privately with the metadata above. A changed fingerprint starts a new cache. Restart the worker if it stops.

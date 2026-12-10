@@ -1,0 +1,22 @@
+{
+  "version": "v1",
+  "experiments": {
+    "E1": {"change": "min_samples_leaf=2", "params": {"min_samples_leaf": 2}},
+    "E2": {"change": "max_depth=20", "params": {"max_depth": 20}},
+    "E3": {"change": "n_estimators=200", "params": {"n_estimators": 200}},
+    "E4": {"change": "63 coordinates + 33 geometric features", "transform": {"geometry": true}},
+    "E5": {"change": "mirror x of hands predicted Left", "transform": {"mirror_left": true}},
+    "E6": {"change": "63 coordinates + predicted handedness", "transform": {"handedness_flag": true}},
+    "E7": {"change": "class_weight=balanced", "params": {"class_weight": "balanced"}}
+  },
+  "rules": {
+    "min_accuracy": 0.95,
+    "min_macro_f1": 0.93,
+    "min_no_gesture_recall": 0.95,
+    "extra_false_commands_allowed": 3,
+    "macro_f1_tie": 0.003,
+    "size_saving": 0.2
+  },
+  "thresholds": [0.0, 0.5, 0.6, 0.7, 0.8, 0.9],
+  "min_correct_gesture_acceptance": 0.9
+}

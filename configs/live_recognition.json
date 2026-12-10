@@ -1,0 +1,37 @@
+{
+  "model_folder": "artifacts/models/experiments",
+  "model": "random_forest_exp_e8_v1",
+  "model_sha256": "b3aeb35b0fc83660dd729ade8c367d02e4008baa9b0f325e274c21f0873c44b7",
+  "transform_fingerprint": "9043d3b02c2acffc",
+  "transform": {
+    "mirror_left": true,
+    "geometry": true,
+    "handedness_flag": false
+  },
+  "trees": 100,
+  "input_features": 96,
+  "classes": [
+    "call",
+    "dislike",
+    "fist",
+    "four",
+    "like",
+    "mute",
+    "no_gesture",
+    "ok",
+    "one",
+    "palm",
+    "peace",
+    "peace_inverted",
+    "rock",
+    "stop",
+    "stop_inverted",
+    "three",
+    "three2",
+    "two_up",
+    "two_up_inverted"
+  ],
+  "threshold": 0.8,
+  "countdown_seconds": 3.0,
+  "record_seconds": 3.0
+}

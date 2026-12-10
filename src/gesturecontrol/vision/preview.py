@@ -47,6 +47,7 @@ def run_preview(
     max_seconds: float | None = None,
     gui=cv2,
     render: Callable[[np.ndarray, float], np.ndarray] | None = None,
+    on_key: Callable[[int], None] | None = None,
 ) -> dict:
     """Show the live image until Q, Escape, window close or `max_seconds`.
 
@@ -58,11 +59,15 @@ def run_preview(
     meter = FpsMeter()
     frames, reason, start = 0, "time limit", time.perf_counter()
     created = False
+    read_ms, window_ms = [], []  # camera waiting time, and showing plus key handling
     try:
         gui.namedWindow(title, cv2.WINDOW_AUTOSIZE)
         created = True
         while max_seconds is None or time.perf_counter() - start < max_seconds:
+            read_start = time.perf_counter()
             frame = camera.read()
+            read_ms.append((time.perf_counter() - read_start) * 1000)
+            shown_ms = 0.0
             if frame is not None:
                 meter.tick()
                 frames += 1
@@ -75,11 +80,18 @@ def run_preview(
                         ["Gestro", f"FPS: {meter.fps:.1f}", f"Resolution: {width}x{height}",
                          f"Camera: {settings.camera_index}", "Press Q or Esc to quit"],
                     )
+                show_start = time.perf_counter()
                 gui.imshow(title, display)
+                shown_ms = (time.perf_counter() - show_start) * 1000
             # waitKey also lets the window redraw and respond.
-            if should_exit(gui.waitKey(1) & 0xFF):
+            wait_start = time.perf_counter()
+            key = gui.waitKey(1) & 0xFF
+            window_ms.append(shown_ms + (time.perf_counter() - wait_start) * 1000)
+            if should_exit(key):
                 reason = "key"
                 break
+            if on_key is not None and key != 0xFF:
+                on_key(key)
             if frames and gui.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
                 reason = "window closed"
                 break
@@ -99,4 +111,6 @@ def run_preview(
         "frames_shown": frames,
         "seconds": elapsed,
         "loop_fps_average": frames / elapsed if elapsed > 0 else 0.0,
+        "camera_read_ms": read_ms,
+        "window_ms": window_ms,
     }

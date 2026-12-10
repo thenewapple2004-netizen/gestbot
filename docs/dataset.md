@@ -80,7 +80,7 @@ Suggested attribution: "Images from HaGRID v1 (Kapitanov et al., WACV 2024), via
 ## 3. Why this subset
 
 - **HaGRID (project rationale):** 18 hand gestures, per-hand boxes and labels, participant identifiers, and indoor scenes at varying distances.
-- **30K, 384p:** about 1 GB against 716 GB for the full set, within the 5 GB limit and manageable on a 12th-generation Core i5 with 16 GB RAM and no GPU.
+- **30K, 384p:** about 1 GB against 716 GB for the full set, within the 5 GB limit and manageable on an 11th-generation Core i5 with 16 GB RAM and no GPU.
 - **Cost of that choice:** smaller hands in pixels, fewer images per class, and no official test partition.
 
 ## 4. Structure and annotation schema

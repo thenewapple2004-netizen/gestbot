@@ -1,0 +1,22 @@
+{
+  "name": "random_forest_baseline",
+  "version": "v1",
+  "params": {
+    "n_estimators": 100,
+    "criterion": "gini",
+    "max_depth": null,
+    "min_samples_split": 2,
+    "min_samples_leaf": 1,
+    "max_features": "sqrt",
+    "bootstrap": true,
+    "class_weight": null,
+    "random_state": 42
+  },
+  "n_jobs": 2,
+  "pilot": {"samples": 1500, "n_estimators": 10},
+  "labels": [
+    "call", "dislike", "fist", "four", "like", "mute", "no_gesture", "ok", "one", "palm",
+    "peace", "peace_inverted", "rock", "stop", "stop_inverted", "three", "three2",
+    "two_up", "two_up_inverted"
+  ]
+}

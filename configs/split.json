@@ -1,0 +1,5 @@
+{
+  "seed": 42,
+  "ratios": {"train": 0.7, "validation": 0.15, "test": 0.15},
+  "reserved_partition": "train"
+}
