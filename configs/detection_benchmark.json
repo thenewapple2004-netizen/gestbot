@@ -1,0 +1,12 @@
+{
+  "seed": 20261210,
+  "pool_group_fraction": 0.15,
+  "seed_hands": 860,
+  "min_per_size_band": 8,
+  "crop_paddings": {"crop_tight": 0.0, "crop_pad25": 0.25, "crop_pad50": 0.5},
+  "match_min_iou": 0.3,
+  "match_min_containment": 0.5,
+  "ambiguity_margin": 0.1,
+  "bootstrap_samples": 1000,
+  "warmup_calls": 10
+}

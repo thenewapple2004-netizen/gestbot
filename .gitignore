@@ -46,3 +46,6 @@ logs/
 
 # Links between participants (private, derived from the dataset)
 /configs/same_person_links.json
+
+# Downloaded pretrained models (fetch with scripts/download_hand_model.py)
+/assets/mediapipe/

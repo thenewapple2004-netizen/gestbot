@@ -9,10 +9,10 @@ Status values: **Pending**, **In progress**, **Done** (only with evidence).
 | 3 | Install and verify dependencies | 1 | Done | `pip check` clean, verification script passed, installed versions match `requirements.lock.txt`, 64 tests passed (2026-12-10) |
 | 4 | Download and validate IEEE DataPort dataset | 2 | In progress | HaGRID substitute downloaded and validated (SHA-256 matches Hugging Face). **Pending: supervisor approval** to replace the IEEE DataPort dataset |
 | 5 | Document dataset classes, license and distribution | 2 | Done | [dataset.md](dataset.md): classes, distribution and licence for HaGRID; open licence questions listed there |
-| 6 | Implement OpenCV webcam capture | 3 | Pending | |
-| 7 | Implement MediaPipe hand landmark detection | 3 | Pending | |
-| 8 | Implement reusable feature normalization | 3 | Pending | |
-| 9 | Preprocess pilot dataset | 3 | Pending | |
+| 6 | Implement OpenCV webcam capture | 3 | Done | Webcam capture verified: owner's screenshot shows feed, title, FPS, resolution and camera number; about 30 FPS, 0 failed reads, closed by key |
+| 7 | Implement MediaPipe hand landmark detection | 3 | Done | Live detection works in the sandbox; owner's screenshot shows two hands with numbered landmarks and skeletons. Dataset-wide extraction is Phase 4 |
+| 8 | Implement reusable feature normalization | 3 | Done | `features/normalization.py`, schema `wrist-palm-v1`, tests; approved by owner |
+| 9 | Preprocess pilot dataset | 3 | Done | Pilot only: 152 hands, 113 feature vectors; full preprocessing is Phase 4 |
 | 10 | Train baseline Random Forest classifier | 4 | Pending | |
 | 11 | Generate initial evaluation metrics | 4 | Pending | |
 | 12 | Initialize Overleaf report and project documentation | 4 | Pending | |
@@ -59,3 +59,139 @@ Rebuild with `python scripts/visualize_dataset.py`. Output: `artifacts/results/v
 - Rerunning analysis, quality and visualization gave identical manifest, reports and PNG figures. Raw files match the ZIP.
 - 64 tests passed.
 - **Phase 2 tasks 1-8 are complete. Open: supervisor approval of the dataset.**
+
+## Phase 3, Task 1: MediaPipe model setup (2026-12-10)
+
+- `hand_landmarker.task` version 1 downloaded from Google Storage, 7,819,105 bytes, SHA-256 `fbc2a300...607cde1`, Apache-2.0.
+- Smoke test (CPU, IMAGE mode): no hand in an empty image; hands found in 9 of 10 sample images; median 22 ms per image. Not an accuracy or detection-rate measurement.
+- 87 tests passed; environment verification and `pip check` passed; lock file unchanged.
+- HaGRID licence questions and supervisor approval of the dataset remain open.
+
+## Phase 3, Task 2: webcam integration (2026-12-10)
+
+- `vision/camera.py`, `vision/preview.py`, `utils/fps.py`, `configs/webcam.json`.
+- Camera 0, 640x480: `msmf` 29.9 FPS measured, `dshow` 10.0 FPS although it reports 30. Default is `msmf`.
+- Release and reopen succeeded; 0 failed reads. Indexes 1 and 7 could not be opened.
+- Preview ran for 8 s, 241 frames, 29.9 FPS loop. **Pending: owner's visual check.**
+- 113 tests passed (no camera needed for them).
+
+### Task 2 owner verification (reported 2026-12-10)
+
+Confirmed by the owner's screenshot: webcam feed, Gestro title, FPS, resolution and camera number. About 30 FPS, 0 failed reads, closed by a key press. **Not physically verified:** mirroring, camera light, window close button.
+
+## Phase 3, Task 3: real-time hand detection (2026-12-10)
+
+- VIDEO mode added to `HandLandmarker`; `vision/drawing.py`, `vision/pipeline.py`, `scripts/hand_preview.py`.
+- 30 s live run, 606 timed frames (69 with no hand, 162 with one, 375 with two): 20.9 FPS processed, 30.1 FPS raw capture, inference median 33.8 ms, p95 48.7 ms, 0 failures. Model init 0.08 s, camera 0.91 s.
+- 129 tests passed. **Pending: owner's visual check of landmarks, handedness and mirroring.**
+
+MediaPipe warnings observed:
+- `inference_feedback_manager`: a model without a single signature; feedback tensors disabled. Appears at load; inference works.
+- `landmark_projection_calculator ... NORM_RECT without IMAGE_DIMENSIONS`: its source takes a fallback projection meant for square regions. Check on 12 dataset hands, original against square-padded image: landmark shift median 0.74 px, maximum 3.25 px (6.6% of hand size). This does not isolate the cause, and webcam frames and rotated hands were not tested separately.
+
+### Task 3 visual evidence (owner screenshot, 2026-12-10)
+
+Shows two hands with 21 landmarks each and skeletons following the hands in the mirrored view, labels Left (0.99) and Right (0.94), 640x480, camera 0, 18.2 processed FPS, 94.8 ms for that single frame. The text overlay covers part of one hand. **Not confirmed:** no-hand and one-hand states, which physical hand got which label, landmark numbers, closing by Q/Esc or the window button, camera light. The preview was afterwards stopped from the terminal.
+
+## MediaPipe usage telemetry (found 2026-12-10)
+
+MediaPipe 0.10.35 sends metrics to Google (`play.googleapis.com/log` appears in its library). Google's [MediaPipe terms](https://developers.google.com/edge/mediapipe/legal/tos) say input images are not sent, but performance and utilization metrics are, including general characteristics of processed media. There is [no official opt-out](https://github.com/google-ai-edge/mediapipe/issues/6291). This applies to every run so far. We did not inspect the traffic. **Owner decision pending:** accept, block the host, or change the MediaPipe version.
+
+## Phase 3, Task 4: detection benchmark (2026-12-10)
+
+Sample: 855 seed hands drawn by class and size from a fixed 15% pool of split groups (seed 20261210); with the other hands in those images, 1,069 hands in 848 images from 378 split groups. Those groups (4,067 included hands) must not enter the future test set; the list is private in `data/processed/benchmark_groups.json`.
+
+Matching: one-to-one, landmark box against annotated box, IoU at least 0.3 and at least half of the landmarks inside.
+
+| Method | Matched | Success | Reweighted to dataset mix | Median ms per call |
+|---|---|---|---|---|
+| Full image | 822 | 76.9% | 86.5% | 37.3 |
+| Full image, square padded | 817 | 76.4% | 86.2% | 38.1 |
+| Tight crop* | 466 | 43.6% | 48.6% | 31.1 |
+| Crop +25%* | 736 | 68.9% | 76.8% | 32.5 |
+| Crop +50%* | 879 | 82.2% | 87.9% | 34.0 |
+
+\* needs the dataset annotation, so it is not possible live. Sample results, not full-dataset results, and not gesture accuracy.
+
+| Shorter box side | Hands | Full image | Crop +50% |
+|---|---|---|---|
+| under 20 px | 170 | 21.8% | 48.2% |
+| 20 to under 32 px | 213 | 68.1% | 78.4% |
+| 32 to under 48 px | 289 | 91.0% | 88.9% |
+| 48 px and over | 397 | 95.0% | 94.0% |
+
+- Of 247 full-image misses, a +50% crop recovered 109; 111 hands were missed by every one of the 8 methods.
+- Square padding changed success by at most 1.5 points.
+- The method ranking holds for IoU limits 0.1 to 0.4; at 0.5 the full image and +50% crop are level (67.9% and 67.5%).
+- Failure photographs were not reviewed yet (object holding and lighting by eye are unassessed).
+- **Recommendation, awaiting approval:** full-image IMAGE mode on the original image; no crop recovery in the main feature set.
+- 145 tests passed. Run: `python scripts/benchmark_detection.py`, then `python scripts/report_benchmark.py`.
+
+## Phase 3, Task 5: feature extraction and normalization (2026-12-10)
+
+Full-image extraction strategy approved by the owner. Telemetry: see [privacy.md](privacy.md); dataset inference now runs without network access.
+
+**Features (`features/normalization.py`, schema `wrist-palm-v1`):** x*W, y*H, z*W (z is [documented](https://developers.google.com/edge/api/mediapipe/swift/vision/Classes/NormalizedLandmark.html) as scaled like x); subtract the wrist; divide by the mean wrist-to-knuckle distance (landmarks 5, 9, 13, 17); flatten to 63 float32 values x0, y0, z0 ... z20. No rotation, no mirroring. Handedness is metadata.
+
+**Pilot:** 152 benchmarked hands (151 images, 8 per label): 113 feature vectors, 39 not detected, outcomes identical to the benchmark for all 152. Left 56, Right 57. Private outputs: `data/processed/pilot_*`, `artifacts/results/features/`.
+
+| Largest feature change per hand (palm units) | Median | p95 |
+|---|---|---|
+| Landmarks shifted and rescaled | 0 | 0 |
+| Same image, square padded | 0.0001 | 0.055 |
+| Same image, VIDEO instead of IMAGE (24 hands) | 0.128 | 0.651 |
+| Aspect correction left out | 0.190 | 0.428 |
+
+- **Inverted classes are back-of-hand views, not upside-down hands.** In all 43 detected stop, peace and two_up hands (plain and inverted), fingers pointed up and the index/pinky order flipped with the view. So a right-hand inverted gesture resembles a left-hand plain one in x and y. This corrects the earlier assumption.
+- **Open question for training:** compare, on validation data only, (a) these 63 features, (b) mirroring left hands using MediaPipe handedness, (c) handedness as an extra feature.
+- **VIDEO against IMAGE:** palm size differed by a median 4.5% (p95 14%) on repeated still frames. Check live accuracy against this.
+- Scale references: mean of 4 knuckles and middle knuckle alone behaved alike; maximum distance varies with pose (class medians 1.37 to 2.22 palms).
+- No claim is made about classification accuracy.
+
+### Task 5 webcam privacy verification (2026-12-10)
+
+Task 5 features approved by the owner. `scripts/hand_preview.py` now runs MediaPipe only in the no-network sandbox; details in [privacy.md](privacy.md). The camera cannot be opened inside the sandbox, so frames are piped to it.
+
+90 s live run, 640x480: 1,335 frames, 0 failed reads, 0 inference failures, 302 valid and 0 invalid feature vectors.
+
+| Measure (ms unless stated) | Mean | Median | p95 |
+|---|---|---|---|
+| Inference inside the worker | 37.9 | 37.1 | 56.3 |
+| Pipe and serialization overhead | 2.9 | 2.7 | 4.6 |
+| Detection plus drawing | 46.8 | 45.9 | 68.5 |
+
+Processed 14.7 FPS. Earlier unisolated runs gave 20.9 and 27.4 FPS (median inference 33.8 and 18.2 ms). Scenes and laptop load differed, so the sandbox's own effect on inference is **not measured**; it looks slower and should be checked.
+
+184 tests pass inside the sandbox (`python scripts/run_tests_isolated.py`). `test_realtime.py` runs in a separate process because loading the model from both real-model test files in one sandboxed process crashes (Windows 0xc0000008, cause unknown). **Pending:** owner's visual check of the sandboxed preview.
+
+## Phase 3, Task 6: integration (2026-12-10)
+
+- **Privacy:** MediaPipe now refuses to start outside the sandbox; the three dataset scripts moved to the sandboxed worker. A 40-image rerun matched the earlier benchmark in all 408 comparisons; the pilot again gave 113 vectors.
+- **Test crash:** in the sandbox, replacing the process's error-stream handle between model sessions crashes MediaPipe (0xc0000008): 2 of 2 runs with the swap, none without in 20 cycles. pytest's default capture does this and crashed 1 of 2 runs. Fixed with `--capture=sys`; the two-process workaround is gone. That MediaPipe keeps the old handle is our inference.
+- **Tests:** sandbox 194 passed, 2 skipped (outside-only checks); plain pytest 192 passed, 4 skipped (real-model).
+- Feature files now carry a schema and an extraction fingerprint.
+
+Synthetic benchmark (`scripts/benchmark_isolated.py`, noise frames without hands, 3 runs of 300 frames):
+
+| Per frame, medians of the 3 runs (ms) | VIDEO | IMAGE |
+|---|---|---|
+| Inference in the worker | 16.3 / 21.1 / 17.4 | 18.0 / 17.0 / 17.0 |
+| Pipe overhead | 1.7 / 2.2 / 2.6 | 2.3 / 2.3 / 2.2 |
+
+Normalization: 0.028 ms per hand. Neither power-throttling settings nor idle gaps between frames changed inference clearly. The 36 ms for no-hand frames in the 90 s live run remains **unexplained**; this is not evidence that the sandbox caused the lower FPS.
+
+**Handover:** [phase4_handover.md](phase4_handover.md). **Open:** supervisor approval of HaGRID, redistribution of models and derived data, physical check of the preview.
+
+### Sandboxed preview run during Task 6 (2026-12-10, from the program's own statistics)
+
+34.5 s, closed with the window button: 22.0 FPS, inference median 30.2 ms in the worker, pipe overhead median 2.1 ms, 262 / 153 / 305 timed frames with 0 / 1 / 2 hands, 793 valid feature vectors, 0 failures, network blocked, no worker process left. So the 14.7 FPS of the 90 s run is not a fixed property of the sandbox; speed varies between runs. **Visual checks (handedness, alignment, mirroring, numbering, Q/Esc, camera light) await the owner's confirmation.**
+
+## Phase 3 approval (2026-12-10)
+
+The owner reviewed and approved the Phase 3 implementation.
+
+**Visual evidence, as described by the owner from a screenshot:** two hands detected, landmarks correctly placed and numbered 0 to 20 on both, skeletons visible, handedness labels shown, 18.2 processed FPS, 85.6 ms inference for that frame, 640x480.
+
+**Program statistics (not visual checks):** the sandboxed preview with numbering was closed with the window button; network blocked, no worker process left.
+
+**Physical checks not established:** that each label matches the correct physical hand, mirrored behaviour, zero-hand and one-hand screen states, responsiveness, Q and Esc in the sandboxed version, and the camera light turning off.

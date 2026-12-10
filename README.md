@@ -13,7 +13,7 @@ Webcam -> OpenCV -> MediaPipe hand detection -> 21 hand landmarks
        -> feature normalization -> classifier -> gesture command -> virtual robot
 ```
 
-The pipeline itself is not implemented yet. The dataset has been prepared (see below).
+The dataset has been prepared, and hand landmark detection on still images and live webcam video works. Landmarks are normalized into 63 features. No classifier or robot control exists yet.
 
 ## Technology stack
 
@@ -101,6 +101,86 @@ To reproduce that environment on another Windows x64 machine, install from `requ
 - `requirements.lock.txt` records everything actually installed.
 - `opencv-contrib-python` is the only OpenCV package. Installing a second OpenCV distribution breaks `cv2`.
 
+## Hand landmark model
+
+```powershell
+python scripts/download_hand_model.py
+python scripts/verify_hand_landmarker.py
+```
+
+The first downloads the pretrained MediaPipe model (Apache-2.0, about 7.8 MB) and verifies its checksum. The second is a small smoke test that needs the dataset. Settings are in `configs/hand_landmarker.json`; details in [docs/model_assets.md](docs/model_assets.md).
+
+## Webcam preview
+
+```powershell
+python scripts/webcam_preview.py          # Q or Esc to quit
+python scripts/webcam_smoke.py            # 5 s capture check per backend, no window
+```
+
+Settings are in `configs/webcam.json` (camera 0, 640x480, 30 FPS requested, `msmf` backend, mirrored display). Options such as `--camera`, `--backend dshow`, `--no-mirror` and `--max-seconds 10` override them. Nothing is recorded or sent. Mirroring affects the display only.
+
+Measured on the development laptop (2026-12-10), capture only, no recognition:
+
+| Backend | Open time | Reported FPS | Measured FPS |
+|---|---|---|---|
+| `msmf` | about 1.0 s | 30 | 29.9 |
+| `dshow` | 2.5 to 3.0 s | 30 | 10.0 |
+
+### Camera troubleshooting (Windows)
+
+- Close other applications that use the camera (Teams, Zoom, browser tabs).
+- Settings > Privacy & security > Camera: allow camera access, including for desktop apps.
+- Check the privacy shutter or camera function key.
+- Try another backend (`--backend msmf`, `dshow` or `auto`) or index (`--camera 1`).
+- Low frame rate: check the backend first; poor light can also lower it.
+
+## Live hand detection
+
+```powershell
+python scripts/hand_preview.py               # Q, Esc or close the window
+python scripts/hand_preview.py --numbers     # also number the 21 landmarks
+python scripts/hand_preview.py --max-seconds 30
+```
+
+Detects up to two hands (MediaPipe VIDEO mode, CPU) and draws their skeletons. Timing statistics are written to `artifacts/results/hand_preview_stats.json`; no images are saved. Settings: `configs/webcam.json`, `configs/hand_landmarker.json`, `configs/hand_preview.json`. The score shown is MediaPipe's left/right (handedness) score, not detection or gesture confidence.
+
+Measured on the development laptop (2026-12-10, 640x480, one 30 s run, first 30 frames excluded):
+
+| Measure | Value |
+|---|---|
+| Raw camera capture | 30.1 FPS |
+| Processed pipeline | 20.9 FPS |
+| Inference mean / median / 95th percentile | 34.6 / 33.8 / 48.7 ms |
+| Median inference with 0 / 1 / 2 hands | 23.3 / 40.2 / 31.8 ms |
+| Failed reads / inference failures | 0 / 0 |
+
+Known limitations: not every camera frame is processed; MediaPipe warns about non-square images (see `docs/progress.md`).
+
+**Privacy note:** the app saves no images, but MediaPipe itself sends usage metrics to Google. The live preview runs MediaPipe in a Windows sandbox with no network access; some offline scripts do not yet (see `docs/privacy.md`).
+
+## Tests
+
+```powershell
+python scripts/run_tests_isolated.py   # all tests, MediaPipe offline
+python -m pytest                       # real-model tests are skipped
+```
+
+## Features
+
+```powershell
+python scripts/verify_isolation.py   # sandboxed MediaPipe has no network
+python scripts/pilot_features.py     # 63-value features for a pilot sample
+```
+
+## Detection benchmark
+
+```powershell
+python scripts/benchmark_detection.py   # about 6 minutes on the development laptop
+python scripts/report_benchmark.py      # charts and report
+```
+
+Outputs go to `artifacts/results/detection_benchmark/` (private: includes dataset photographs). Results are summarised in `docs/progress.md`.
+
 ## Dataset
 
 HaGRID Sample 30K (384p), a subset of HaGRID v1. Full details, licence and citations: [docs/dataset.md](docs/dataset.md).
@@ -113,18 +193,19 @@ With the ZIP in `data/raw/`, run `python scripts/extract_dataset.py`, then `anal
 
 ## Current scope
 
-Category 1, Phases 1 and 2: project foundation and dataset preparation. See [docs/progress.md](docs/progress.md) and the [Phase 3 handover](docs/phase3_handover.md).
+Category 1, Phases 1 to 3. See [docs/progress.md](docs/progress.md), [docs/privacy.md](docs/privacy.md) and the [Phase 4 handover](docs/phase4_handover.md). Supervisor approval of the dataset and the licence status of trained models and derived data are unresolved.
 
 ## Known limitations
 
-- No webcam capture, hand detection, feature extraction, model training or robot control yet. No accuracy has been measured.
+- No dataset-wide extraction, model training or robot control yet. No accuracy has been measured.
 - Tested target is Windows x64 only.
-- Environment verification does not run hand detection, because that needs a model file that has not been downloaded.
+- Environment verification does not run hand detection; use `scripts/verify_hand_landmarker.py` for that.
+- MediaPipe runs only inside the Windows sandbox; the first run copies Python and packages into it.
 - Many dataset hands are very small, and participant independence cannot be guaranteed.
 
 ## Category 1 roadmap
 
 1. Project foundation (done)
 2. Dataset acquisition and analysis (done, supervisor approval pending)
-3. Computer vision and feature engineering
+3. Computer vision and feature engineering (approved; some physical checks open, see docs/progress.md)
 4. Baseline AI development and documentation

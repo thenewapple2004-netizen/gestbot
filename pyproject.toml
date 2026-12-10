@@ -14,5 +14,8 @@ requires-python = ">=3.11,<3.12"
 where = ["src"]
 
 [tool.pytest.ini_options]
+# MediaPipe crashes (0xc0000008) when pytest swaps the stderr handle under it,
+# so capture Python's streams only.
+addopts = "-ra --strict-markers --capture=sys"
+markers = ["real_model: runs MediaPipe, so only inside the no-network sandbox"]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"

@@ -1,0 +1,5 @@
+{
+  "show_landmark_numbers": false,
+  "warmup_frames": 30,
+  "max_consecutive_inference_failures": 30
+}

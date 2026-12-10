@@ -1,6 +1,6 @@
 # Phase 3 handover: computer vision and feature engineering
 
-Nothing in this document is implemented. Dataset details are in [dataset.md](dataset.md).
+Written at the end of Phase 2. Phase 3 Task 1 (model setup and static-image detection) is now done, see [model_assets.md](model_assets.md); the rest is not implemented. Dataset details are in [dataset.md](dataset.md).
 
 ## Current architecture
 
@@ -49,12 +49,13 @@ Included: 31,832 images, 38,883 hands (31,832 target, 7,051 `no_gesture`), 7,969
 
 ## Known data concerns
 
-Small hands (22.2% under 32 px, uneven across classes); `no_gesture` about 4 times a target class; participant overlap only partly checked; inverted gesture pairs differ mainly by orientation.
+Small hands (22.2% under 32 px, uneven across classes); `no_gesture` about 4 times a target class; participant overlap only partly checked; inverted gesture pairs differ by which side of the hand is shown (see the correction below).
 
 ## MediaPipe integration (recommendations)
 
 - Use the Tasks Hand Landmarker in IMAGE mode with `num_hands=2`.
-- It needs a `hand_landmarker.task` model file, which has **not** been downloaded. Get approval, then record its source, version, licence and SHA-256.
+- The model is downloaded and pinned (`configs/hand_landmarker.json`). Use `gesturecontrol.vision.hand_landmarker.HandLandmarker`.
+- The model card lists hands holding objects as out of scope, which affects some `no_gesture` hands.
 - Load with `cv2.imread`, as the manifest sizes assume, and convert BGR to RGB.
 - Process one image at a time and write results incrementally, so a run can resume.
 - Check MediaPipe's handedness convention empirically before relying on it.
@@ -79,9 +80,15 @@ Compare detection on (a) the whole image and (b) a crop around the annotated box
 
 **Caveat:** a live webcam has no annotated box. Crop results are an upper bound unless live inference gets its crop from a detector or tracker. Train and run on features produced the same way.
 
+**Task 4 update:** these were benchmarked on a sample; see [progress.md](progress.md). The split groups listed in `data/processed/benchmark_groups.json` (private) must stay out of the test set.
+
+**Privacy:** run MediaPipe only through the sandbox (`vision/isolated_client.py`); see [privacy.md](privacy.md).
+
 ## Preserving orientation (requirement)
 
-`peace`/`peace_inverted`, `stop`/`stop_inverted` and `two_up`/`two_up_inverted` depend on orientation.
+**Correction (Task 5):** the `_inverted` classes in this data are back-of-hand views with fingers up, not rotated hands. See [progress.md](progress.md).
+
+`peace`/`peace_inverted`, `stop`/`stop_inverted` and `two_up`/`two_up_inverted` depend on hand orientation (front or back).
 
 - Normalize position (for example, relative to the wrist) and scale.
 - Do not rotate hands to a common angle without testing that these pairs stay separable.
@@ -98,5 +105,4 @@ Compare detection on (a) the whole image and (b) a crop around the annotated box
 ## Decisions needed before Phase 3
 
 1. Supervisor approval of HaGRID instead of IEEE DataPort.
-2. Approval to download the MediaPipe model file.
-3. Whether and how `no_gesture` is used for training.
+2. Whether and how `no_gesture` is used for training.
